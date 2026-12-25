@@ -1,5 +1,10 @@
 <?xml version="1.0"?>
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <preference for="CodeCave\EAN\Api\EanNumberInterface" type="CodeCave\EAN\Model\EanNumber"/>
+    <preference for="CodeCave\EAN\Api\EanOrderReadInterface" type="CodeCave\EAN\Model\EanOrderRead"/>
+    <preference for="CodeCave\EAN\Api\EanOrderManagementInterface" type="CodeCave\EAN\Model\EanOrderManagement"/>
+    <preference for="CodeCave\EAN\Api\SettingsReadInterface" type="CodeCave\EAN\Model\SettingsRead"/>
+    <preference for="CodeCave\EAN\Api\SettingsManagementInterface" type="CodeCave\EAN\Model\SettingsManagement"/>
     <!-- EAN -->
     <virtualType name="CodeCaveFacade" type="Magento\Payment\Model\Method\Adapter">
         <arguments>

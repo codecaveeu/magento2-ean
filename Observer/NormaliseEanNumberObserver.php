@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace CodeCave\EAN\Observer;
 
+use CodeCave\EAN\Api\EanNumberInterface;
 use CodeCave\EAN\Gateway\Validator\EanValidator;
 use CodeCave\EAN\Model\Ui\ConfigProvider;
 use Magento\Framework\Event\Observer;
@@ -11,6 +12,13 @@ use Magento\Sales\Model\Order\Payment;
 
 class NormaliseEanNumberObserver implements ObserverInterface
 {
+    /**
+     * @param EanNumberInterface $eanNumber
+     */
+    public function __construct(private readonly EanNumberInterface $eanNumber)
+    {
+    }
+
     /**
      * @inheritdoc
      */
@@ -26,8 +34,8 @@ class NormaliseEanNumberObserver implements ObserverInterface
             return;
         }
 
-        $normalised = preg_replace('/[\s\p{Pd}]+/u', '', $eanNumber);
-        if ($normalised !== null && $normalised !== $eanNumber) {
+        $normalised = $this->eanNumber->clean($eanNumber);
+        if ($normalised !== $eanNumber) {
             $payment->setAdditionalInformation(EanValidator::FIELD, $normalised);
         }
     }

@@ -1,1 +1,6 @@
 "The EAN number must be exactly 13 digits.","EAN-nummeret skal være præcis 13 cifre."
+"EAN details changed by admin user %1: %2. Reason: %3","EAN-oplysninger ændret af administrator %1: %2. Årsag: %3"
+"EAN number","EAN-nummer"
+institution,institution
+reference,reference
+company,firma
