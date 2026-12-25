@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace CodeCave\EAN\Test\Unit\Gateway\Validator;
 
 use CodeCave\EAN\Gateway\Validator\EanValidator;
+use CodeCave\EAN\Model\EanNumber;
 use Magento\Payment\Gateway\Validator\Result;
 use Magento\Payment\Gateway\Validator\ResultInterface;
 use Magento\Payment\Gateway\Validator\ResultInterfaceFactory;
@@ -102,7 +103,7 @@ class EanValidatorTest extends TestCase
             )
         );
 
-        return (new EanValidator($factory))->validate(['payment' => $payment, 'storeId' => 1]);
+        return (new EanValidator($factory, new EanNumber()))->validate(['payment' => $payment, 'storeId' => 1]);
     }
 
     /**

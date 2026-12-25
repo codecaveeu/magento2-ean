@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace CodeCave\EAN\Test\Unit\Observer;
 
+use CodeCave\EAN\Model\EanNumber;
 use CodeCave\EAN\Observer\NormaliseEanNumberObserver;
 use Magento\Framework\Event;
 use Magento\Framework\Event\Observer;
@@ -71,7 +72,7 @@ class NormaliseEanNumberObserverTest extends TestCase
 
     private function place(InfoInterface $payment): void
     {
-        (new NormaliseEanNumberObserver())->execute(
+        (new NormaliseEanNumberObserver(new EanNumber()))->execute(
             new Observer(['event' => new Event(['payment' => $payment])])
         );
     }
