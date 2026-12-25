@@ -9,7 +9,9 @@ use CodeCave\EAN\Api\EanOrderReadInterface;
 use CodeCave\EAN\Exception\RefusalException;
 use CodeCave\EAN\Test\Integration\Support\OrderBuilder;
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Sales\Api\OrderRepositoryInterface;
+use Magento\Sales\Api\OrderPaymentRepositoryInterface;
 use Magento\Sales\Api\OrderStatusHistoryRepositoryInterface;
 use Magento\TestFramework\Fixture\DbIsolation;
 use Magento\TestFramework\Helper\Bootstrap;
@@ -112,14 +114,28 @@ class EanOrderManagementTest extends TestCase
     }
 
     #[DbIsolation(true)]
-    public function testRefusesOtherMethodsAndEndedOrders(): void
+    public function testRefusesAnotherPaymentMethod(): void
     {
         $this->assertRefused(OrderBuilder::place('checkmo'), new EanDetails(self::NEW_NUMBER), 'not paid with EAN');
-        foreach (['canceled', 'closed'] as $state) {
-            $id = OrderBuilder::place();
-            OrderBuilder::setOrder($id, ['state' => $state, 'status' => $state]);
-            $this->assertRefused($id, new EanDetails(self::NEW_NUMBER), $state);
-        }
+    }
+
+    #[DbIsolation(true)]
+    #[DataProvider('endStates')]
+    public function testRefusesAnEndedOrder(string $state): void
+    {
+        $id = OrderBuilder::place();
+        OrderBuilder::setOrder($id, ['state' => $state, 'status' => $state]);
+        $this->assertRefused($id, new EanDetails(self::NEW_NUMBER), $state);
+    }
+
+    public static function endStates(): array
+    {
+        return ['canceled' => ['canceled'], 'closed' => ['closed']];
+    }
+
+    #[DbIsolation(true)]
+    public function testRefusesAnUnknownOrder(): void
+    {
         $this->assertRefused(999999999, new EanDetails(self::NEW_NUMBER), 'No order');
     }
 
@@ -159,15 +175,35 @@ class EanOrderManagementTest extends TestCase
     }
 
     #[DbIsolation(true)]
-    public function testRefusesAReasonThatRepeatsAValueOrIsEmpty(): void
+    #[DataProvider('badReasons')]
+    public function testRefusesAReasonThatRepeatsAValueOrIsNoLine(string $reason): void
     {
         $id = OrderBuilder::place('ean', ['ean_ref' => 'Jens Hansen']);
-        $details = new EanDetails(self::NEW_NUMBER, null, 'Kim');
-        foreach (['was 5798 0000-12345', 'now ' . self::NEW_NUMBER, 'not JENS HANSEN any more', '', "a\nb",
-            str_repeat('a', 256)] as $reason) {
-            $this->assertRefused($id, $details, 'reason', $reason);
-        }
-        $this->assertCount(3, $this->management->update($id, new EanDetails(self::NEW_NUMBER, 'AB', 'Kim'), OrderBuilder::adminId(), 'Abroad')->changedFields);
+        $this->assertRefused($id, new EanDetails(self::NEW_NUMBER, null, 'Kim'), 'reason', $reason);
+    }
+
+    public static function badReasons(): array
+    {
+        return [
+            'old number, spaced' => ['was 5798 0000-12345'],
+            'new number' => ['now ' . self::NEW_NUMBER],
+            'old reference' => ['not JENS HANSEN any more'],
+            'empty' => [''],
+            'two lines' => ["a\nb"],
+            'too long' => [str_repeat('a', 256)],
+        ];
+    }
+
+    #[DbIsolation(true)]
+    public function testAReasonMayHoldAValueOfTwoLettersInsideAWord(): void
+    {
+        $change = $this->management->update(
+            OrderBuilder::place(),
+            new EanDetails(null, 'AB'),
+            OrderBuilder::adminId(),
+            'Abroad'
+        );
+        $this->assertSame(['institution'], $change->changedFields);
     }
 
     #[DbIsolation(true)]
@@ -201,6 +237,25 @@ class EanOrderManagementTest extends TestCase
             $this->assertSame('comment failed', $e->getMessage());
         }
         $this->assertSame(OrderBuilder::NUMBER, OrderBuilder::storedInformation($id)['ean_number']);
+    }
+
+    #[DbIsolation(false)]
+    public function testDetailsThatDoNotReadBackAreNotSavedAndLeaveNoComment(): void
+    {
+        $id = OrderBuilder::place();
+        $comments = OrderBuilder::comments($id);
+        $management = Bootstrap::getObjectManager()->create(
+            EanOrderManagementInterface::class,
+            ['paymentRepository' => $this->createStub(OrderPaymentRepositoryInterface::class)]
+        );
+
+        try {
+            $management->update($id, new EanDetails(self::NEW_NUMBER), OrderBuilder::adminId(), 'Test');
+            $this->fail('A lost write was answered as saved.');
+        } catch (LocalizedException $e) {
+            $this->assertStringContainsString('nothing was saved', $e->getMessage());
+        }
+        $this->assertSame($comments, OrderBuilder::comments($id));
     }
 
     private function update(int $id, EanDetails $details, ?string $revision = null): object

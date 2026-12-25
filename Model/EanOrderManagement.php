@@ -85,25 +85,35 @@ class EanOrderManagement implements EanOrderManagementInterface
             if ($change->changedFields !== []) {
                 $this->savePayment($change);
                 $this->addComment($change, $adminName, $reason);
+                $change = $this->readBack($change);
             }
             $connection->commit();
         } catch (\Throwable $e) {
             $connection->rollBack();
             throw $e;
         }
-        if ($change->changedFields === []) {
-            return $change;
-        }
 
-        $stored = $this->orders->load($orderId);
+        return $change;
+    }
+
+    /**
+     * Add the stored order to the change, or stop before the transaction ends
+     *
+     * @param EanOrderChange $change
+     * @return EanOrderChange
+     * @throws LocalizedException
+     */
+    private function readBack(EanOrderChange $change): EanOrderChange
+    {
+        $stored = $this->orders->load($change->before->orderId, true);
         if ($stored->details?->toArray() !== $change->after->toArray()) {
             throw new LocalizedException(__(
-                'Order %1 was saved, but its EAN details do not read back as sent. Check the order.',
-                $before->incrementId
+                'The EAN details of order %1 did not read back as sent, so nothing was saved.',
+                $change->before->incrementId
             ));
         }
 
-        return new EanOrderChange($before, $change->after, $change->changedFields, $stored);
+        return new EanOrderChange($change->before, $change->after, $change->changedFields, $stored);
     }
 
     /**

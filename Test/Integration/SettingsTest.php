@@ -9,7 +9,9 @@ use CodeCave\EAN\Exception\RefusalException;
 use CodeCave\EAN\Test\Integration\Support\OrderBuilder;
 use Magento\Framework\App\Config\ReinitableConfigInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
+use Magento\Framework\App\Config\Storage\WriterInterface;
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\TestFramework\Fixture\DbIsolation;
 use Magento\TestFramework\Helper\Bootstrap;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -85,6 +87,24 @@ class SettingsTest extends TestCase
         $this->assertSame(['DK', 'SE'], $saved->after->settings['specificcountry']->value);
     }
 
+    #[DbIsolation(false)]
+    public function testSettingsThatDoNotReadBackAreNotAnsweredAsSaved(): void
+    {
+        $rows = $this->rows();
+        $management = Bootstrap::getObjectManager()->create(
+            SettingsManagementInterface::class,
+            ['writer' => $this->createStub(WriterInterface::class)]
+        );
+
+        try {
+            $management->save(['title' => 'Lost'], 'websites', 1, OrderBuilder::adminId());
+            $this->fail('A lost write was answered as saved.');
+        } catch (LocalizedException $e) {
+            $this->assertStringContainsString('nothing was saved', $e->getMessage());
+        }
+        $this->assertSame($rows, $this->rows());
+    }
+
     #[DbIsolation(true)]
     public function testAvailabilityFollowsSwitchAndCountries(): void
     {
@@ -146,17 +166,25 @@ class SettingsTest extends TestCase
     }
 
     #[DbIsolation(true)]
-    public function testRemovingTheLastCountryOfALimitIsRefused(): void
+    #[DataProvider('noCountries')]
+    public function testRemovingTheLastCountryOfALimitIsRefused(?array $none): void
     {
         $this->save(['allowspecific' => true, 'specificcountry' => ['DK']], 'default', 0);
-        foreach ([[], null] as $none) {
-            try {
-                $this->save(['specificcountry' => $none], 'default', 0);
-                $this->fail('Accepted a limit without countries.');
-            } catch (RefusalException $e) {
-                $this->assertStringContainsString('at least one country', $e->getMessage());
-            }
-        }
+
+        $this->expectException(RefusalException::class);
+        $this->expectExceptionMessage('at least one country');
+        $this->save(['specificcountry' => $none], 'default', 0);
+    }
+
+    public static function noCountries(): array
+    {
+        return ['empty list' => [[]], 'inherit again' => [null]];
+    }
+
+    #[DbIsolation(true)]
+    public function testCountriesCanGoTogetherWithTheLimit(): void
+    {
+        $this->save(['allowspecific' => true, 'specificcountry' => ['DK']], 'default', 0);
         $this->save(['allowspecific' => false, 'specificcountry' => []], 'default', 0);
         $this->assertTrue($this->read->isOffered(1, 'SE')->countryAllowed);
     }

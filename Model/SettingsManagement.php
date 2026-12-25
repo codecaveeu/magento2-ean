@@ -14,6 +14,7 @@ use Magento\Framework\App\Cache\TypeListInterface;
 use Magento\Framework\App\Config\ReinitableConfigInterface;
 use Magento\Framework\App\Config\Storage\WriterInterface;
 use Magento\Framework\App\ResourceConnection;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Store\Model\ScopeInterface;
 use Psr\Log\LoggerInterface;
 
@@ -80,6 +81,10 @@ class SettingsManagement implements SettingsManagementInterface
                     $this->writer->save(SettingsSource::PATH . $field, $texts[$field], $scope, $scopeId);
                 }
             }
+            $stored = $this->source->resolve($chain, $this->source->rows($chain, true));
+            if ($stored != $change->after) {
+                throw new LocalizedException(__('The EAN settings did not read back as sent, so nothing was saved.'));
+            }
             $connection->commit();
         } catch (\Throwable $e) {
             $connection->rollBack();
@@ -94,11 +99,7 @@ class SettingsManagement implements SettingsManagementInterface
             'admin' => $adminName, 'scope' => $scope, 'scope_id' => $scopeId, 'fields' => $change->changedFields,
         ]);
 
-        return new EanSettingsChange(
-            $change->before,
-            $this->source->resolve($chain, $this->source->rows($chain)),
-            $change->changedFields
-        );
+        return new EanSettingsChange($change->before, $stored, $change->changedFields);
     }
 
     /**
