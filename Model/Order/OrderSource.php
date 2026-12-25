@@ -53,6 +53,17 @@ class OrderSource
     }
 
     /**
+     * Name of a table with the shop's prefix
+     *
+     * @param string $name
+     * @return string
+     */
+    public function table(string $name): string
+    {
+        return $this->orderResource->getTable($name);
+    }
+
+    /**
      * Order rows (o) with their payment rows (p), without columns
      *
      * @return Select
@@ -61,7 +72,7 @@ class OrderSource
     {
         return $this->connection()->select()
             ->from(['o' => $this->orderResource->getMainTable()], [])
-            ->joinLeft(['p' => $this->orderResource->getTable('sales_order_payment')], 'p.parent_id = o.entity_id', []);
+            ->joinLeft(['p' => $this->table('sales_order_payment')], 'p.parent_id = o.entity_id', []);
     }
 
     /**
@@ -72,7 +83,7 @@ class OrderSource
     public function columns(): array
     {
         $invoices = $this->connection()->select()
-            ->from(['i' => $this->orderResource->getTable('sales_invoice')], [new Expression('1')])
+            ->from(['i' => $this->table('sales_invoice')], [new Expression('1')])
             ->where('i.order_id = o.entity_id')
             ->where('i.state IS NULL OR i.state <> ?', Invoice::STATE_CANCELED);
 

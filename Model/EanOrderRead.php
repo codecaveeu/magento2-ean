@@ -116,7 +116,7 @@ class EanOrderRead implements EanOrderReadInterface
         }
         $connection = $this->orders->connection();
         $select = $this->orders->select()->joinLeft(
-            ['s' => $connection->getTableName('store')],
+            ['s' => $this->orders->table('store')],
             's.store_id = o.store_id',
             []
         );

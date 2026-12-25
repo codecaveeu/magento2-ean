@@ -178,7 +178,7 @@ class EanOrderManagementTest extends TestCase
     #[DataProvider('badReasons')]
     public function testRefusesAReasonThatRepeatsAValueOrIsNoLine(string $reason): void
     {
-        $id = OrderBuilder::place('ean', ['ean_ref' => 'Jens Hansen']);
+        $id = OrderBuilder::place('ean', ['ean_ref' => 'Jens Hansen', 'ean_company' => 'Testby Kommune']);
         $this->assertRefused($id, new EanDetails(self::NEW_NUMBER, null, 'Kim'), 'reason', $reason);
     }
 
@@ -188,6 +188,7 @@ class EanOrderManagementTest extends TestCase
             'old number, spaced' => ['was 5798 0000-12345'],
             'new number' => ['now ' . self::NEW_NUMBER],
             'old reference' => ['not JENS HANSEN any more'],
+            'company that stays as it is' => ['for testby kommune'],
             'empty' => [''],
             'two lines' => ["a\nb"],
             'too long' => [str_repeat('a', 256)],

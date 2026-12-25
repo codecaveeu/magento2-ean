@@ -224,7 +224,7 @@ class EanOrderManagement implements EanOrderManagementInterface
         $texts = [mb_strtolower($reason, 'UTF-8'), $this->eanNumber->clean($reason)];
         $before = $change->before->details->toArray();
         $after = $change->after->toArray();
-        foreach ($change->changedFields as $field) {
+        foreach (array_keys($before) as $field) {
             foreach ([$before[$field], $after[$field]] as $value) {
                 $value = mb_strtolower(trim((string) $value), 'UTF-8');
                 if (mb_strlen($value, 'UTF-8') < self::MIN_GUARDED) {
